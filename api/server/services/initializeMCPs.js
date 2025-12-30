@@ -9,17 +9,21 @@ const { createMCPServersRegistry, createMCPManager } = require('~/config');
 async function initializeMCPs() {
   const appConfig = await getAppConfig();
   const mcpServers = appConfig.mcpConfig;
-  if (!mcpServers) {
-    return;
-  }
 
-  // Initialize MCPServersRegistry first (required for MCPManager)
-  // Pass allowedDomains from mcpSettings for domain validation
+  // Always initialize MCPServersRegistry (required for UI-based MCP server management)
+  // This must happen before the early return, as users can add MCP servers via the UI
+  // even when no servers are configured in librechat.yaml (Dynamic MCP Server Management)
   try {
     createMCPServersRegistry(mongoose, appConfig?.mcpSettings?.allowedDomains);
   } catch (error) {
     logger.error('[MCP] Failed to initialize MCPServersRegistry:', error);
     throw error;
+  }
+
+  // Only create MCPManager if YAML-configured servers exist
+  if (!mcpServers) {
+    logger.info('[MCP] No YAML-configured MCP servers. Registry initialized for UI-based servers.');
+    return;
   }
 
   const mcpManager = await createMCPManager(mcpServers);
